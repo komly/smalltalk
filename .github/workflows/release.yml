@@ -30,16 +30,16 @@ jobs:
           class Smalltalk < Formula
             desc "Minimalist single-binary video calling app with WebRTC"
             homepage "https://github.com/komly/smalltalk"
-            url "https://github.com/komly/smalltalk/releases/download/v\${VERSION}/smalltalk-darwin-arm64"
-            version "\${VERSION}"
-            sha256 "\${SHA256}"
+            url "https://github.com/komly/smalltalk/releases/download/v${VERSION}/smalltalk-darwin-arm64"
+            version "${VERSION}"
+            sha256 "${SHA256}"
 
             def install
               bin.install "smalltalk-darwin-arm64" => "smalltalk"
             end
 
             test do
-              system "\#{bin}/smalltalk", "--version"
+              system "#{bin}/smalltalk", "--version"
             end
           end
           EOF
