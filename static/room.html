@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmallTalk - Видеозвонок</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a1a;
+            color: white;
+            overflow: hidden;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .remote-video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background: #2a2a2a;
+        }
+
+        .local-video {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 200px;
+            height: 150px;
+            border-radius: 10px;
+            object-fit: cover;
+            background: #2a2a2a;
+            border: 2px solid #444;
+            z-index: 10;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            z-index: 10;
+        }
+
+        .quality-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            z-index: 15;
+            min-width: 200px;
+        }
+
+        .quality-controls h4 {
+            margin: 0 0 10px 0;
+            color: white;
+            font-size: 14px;
+        }
+
+        .quality-select {
+            width: 100%;
+            padding: 8px;
+            border: none;
+            border-radius: 5px;
+            background: #333;
+            color: white;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+
+        .quality-select:focus {
+            outline: 2px solid #667eea;
+        }
+
+        .quality-info {
+            font-size: 11px;
+            color: #ccc;
+            margin-top: 5px;
+        }
+
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            transition: all 0.3s ease;
+        }
+
+        .control-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .btn-video {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-video.off {
+            background: #f44336;
+        }
+
+        .btn-audio {
+            background: #2196F3;
+            color: white;
+        }
+
+        .btn-audio.off {
+            background: #f44336;
+        }
+
+        .btn-hang-up {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-copy {
+            background: #FF9800;
+            color: white;
+        }
+
+        .btn-screen {
+            background: #9C27B0;
+            color: white;
+        }
+
+        .btn-screen.sharing {
+            background: #E91E63;
+        }
+
+        .waiting-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 5;
+        }
+
+        .waiting-message h2 {
+            margin-bottom: 1rem;
+            font-size: 2rem;
+        }
+
+        .waiting-message p {
+            color: #ccc;
+            font-size: 1.1rem;
+            margin-bottom: 2rem;
+        }
+
+        .room-link {
+            background: #333;
+            padding: 1rem;
+            border-radius: 10px;
+            font-family: monospace;
+            word-break: break-all;
+            margin-bottom: 1rem;
+        }
+
+        .status {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            z-index: 10;
+        }
+
+        .status.connected {
+            color: #4CAF50;
+        }
+
+        .status.connecting {
+            color: #FF9800;
+        }
+
+        .status.disconnected {
+            color: #f44336;
+        }
+
+        @media (max-width: 768px) {
+            .local-video {
+                width: 120px;
+                height: 90px;
+                top: 10px;
+                right: 10px;
+            }
+
+            .controls {
+                bottom: 20px;
+                gap: 10px;
+                flex-wrap: wrap;
+                max-width: 90vw;
+            }
+
+            .control-btn {
+                width: 45px;
+                height: 45px;
+                font-size: 18px;
+            }
+
+            .waiting-message h2 {
+                font-size: 1.5rem;
+            }
+
+            .waiting-message p {
+                font-size: 1rem;
+            }
+
+            .quality-controls {
+                top: 10px;
+                right: 10px;
+                padding: 10px;
+                min-width: 150px;
+            }
+
+            .quality-controls h4 {
+                font-size: 12px;
+            }
+
+            .quality-select {
+                font-size: 11px;
+                padding: 6px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="video-container">
+        <video id="remoteVideo" class="remote-video" autoplay playsinline></video>
+        <video id="localVideo" class="local-video" autoplay playsinline muted></video>
+        
+        <div class="status" id="status">Подключение...</div>
+
+        <div class="quality-controls">
+            <h4>Качество видео</h4>
+            <select class="quality-select" id="videoQuality" onchange="changeVideoQuality()">
+                <option value="720p">HD (720p)</option>
+                <option value="480p">SD (480p)</option>
+                <option value="360p">Low (360p)</option>
+                <option value="240p">Very Low (240p)</option>
+            </select>
+            
+            <h4>Битрейт</h4>
+            <select class="quality-select" id="videoBitrate" onchange="changeBitrate()">
+                <option value="1000">1 Mbps</option>
+                <option value="500">500 Kbps</option>
+                <option value="250">250 Kbps</option>
+                <option value="100">100 Kbps</option>
+            </select>
+            
+            <div class="quality-info" id="qualityInfo">
+                Текущее: HD 720p, 1 Mbps
+            </div>
+        </div>
+        
+        <div class="waiting-message" id="waitingMessage">
+            <h2>Ожидание собеседника</h2>
+            <p>Поделитесь ссылкой для подключения:</p>
+            <div class="room-link" id="roomLink"></div>
+            <div class="room-link" id="publicRoomLink" style="display: none; margin-top: 10px; background: #2a5a3a;">
+                <strong>🌐 Публичная ссылка:</strong><br>
+                <span id="publicUrl"></span>
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: center; margin-top: 15px;">
+                <button class="control-btn btn-copy" onclick="copyLink('local')" title="Скопировать локальную ссылку">
+                    📋
+                </button>
+                <button class="control-btn btn-copy" id="copyPublicBtn" onclick="copyLink('public')" title="Скопировать публичную ссылку" style="display: none; background: #2a5a3a;">
+                    🌐
+                </button>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="control-btn btn-video" id="videoBtn" onclick="toggleVideo()" title="Камера">
+                📹
+            </button>
+            <button class="control-btn btn-audio" id="audioBtn" onclick="toggleAudio()" title="Микрофон">
+                🎤
+            </button>
+            <button class="control-btn btn-screen" id="screenBtn" onclick="toggleScreen()" title="Демонстрация экрана">
+                🖥️
+            </button>
+            <button class="control-btn btn-hang-up" onclick="hangUp()" title="Завершить звонок">
+                📞
+            </button>
+        </div>
+    </div>
+
+    <script>
+        class VideoCall {
+            constructor() {
+                this.localVideo = document.getElementById('localVideo');
+                this.remoteVideo = document.getElementById('remoteVideo');
+                this.statusEl = document.getElementById('status');
+                this.waitingMessage = document.getElementById('waitingMessage');
+                this.qualityInfo = document.getElementById('qualityInfo');
+                
+                this.localStream = null;
+                this.remoteStream = null;
+                this.peerConnection = null;
+                this.websocket = null;
+                this.roomId = this.getRoomId();
+                
+                this.isVideoEnabled = true;
+                this.isAudioEnabled = true;
+                this.isScreenSharing = false;
+                this.originalVideoStream = null;
+                
+                // Настройки качества
+                this.currentQuality = '720p';
+                this.currentBitrate = 1000;
+                this.qualitySettings = {
+                    '720p': { width: 1280, height: 720 },
+                    '480p': { width: 854, height: 480 },
+                    '360p': { width: 640, height: 360 },
+                    '240p': { width: 426, height: 240 }
+                };
+                
+                this.init();
+            }
+
+            getRoomId() {
+                const path = window.location.pathname;
+                return path.split('/room/')[1];
+            }
+
+            async init() {
+                try {
+                    // Показываем ссылку на комнату
+                    document.getElementById('roomLink').textContent = window.location.href;
+                    
+                    // Проверяем публичный туннель
+                    await this.checkTunnelInfo();
+                    
+                    // Получаем медиа поток
+                    await this.getUserMedia();
+                    
+                    // Подключаемся к WebSocket
+                    this.connectWebSocket();
+                    
+                } catch (error) {
+                    console.error('Initialization error:', error);
+                    this.setStatus('Ошибка инициализации', 'disconnected');
+                }
+            }
+
+            async checkTunnelInfo() {
+                try {
+                    const response = await fetch('/api/tunnel-info');
+                    const data = await response.json();
+                    
+                    if (data.status === 'active' && data.public_url !== data.local_url) {
+                        const publicRoomLink = document.getElementById('publicRoomLink');
+                        const publicUrl = document.getElementById('publicUrl');
+                        const copyPublicBtn = document.getElementById('copyPublicBtn');
+                        
+                        const roomPath = window.location.pathname;
+                        this.publicUrl = data.public_url + roomPath;
+                        
+                        publicUrl.textContent = this.publicUrl;
+                        publicRoomLink.style.display = 'block';
+                        copyPublicBtn.style.display = 'block';
+                    }
+                } catch (error) {
+                    console.log('Tunnel info not available:', error);
+                }
+            }
+
+            async getUserMedia() {
+                try {
+                    const constraints = this.getMediaConstraints();
+                    this.localStream = await navigator.mediaDevices.getUserMedia(constraints);
+                    
+                    this.localVideo.srcObject = this.localStream;
+                    this.setStatus('Камера и микрофон подключены', 'connecting');
+                    this.updateQualityInfo();
+                    
+                } catch (error) {
+                    console.error('Error accessing media devices:', error);
+                    this.setStatus('Ошибка доступа к камере/микрофону', 'disconnected');
+                }
+            }
+
+            getMediaConstraints() {
+                const quality = this.qualitySettings[this.currentQuality];
+                return {
+                    video: {
+                        width: { ideal: quality.width },
+                        height: { ideal: quality.height },
+                        frameRate: { ideal: 30, max: 30 }
+                    },
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                };
+            }
+
+            updateQualityInfo() {
+                const qualityText = this.currentQuality.toUpperCase();
+                const bitrateText = this.currentBitrate >= 1000 
+                    ? `${this.currentBitrate / 1000} Mbps` 
+                    : `${this.currentBitrate} Kbps`;
+                this.qualityInfo.textContent = `Текущее: ${qualityText}, ${bitrateText}`;
+            }
+
+            connectWebSocket() {
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${protocol}//${window.location.host}/ws/${this.roomId}`;
+                
+                this.websocket = new WebSocket(wsUrl);
+                
+                this.websocket.onopen = () => {
+                    console.log('WebSocket connected');
+                    this.setStatus('Подключен', 'connected');
+                    this.createPeerConnection();
+                };
+                
+                this.websocket.onmessage = (event) => {
+                    const message = JSON.parse(event.data);
+                    this.handleWebSocketMessage(message);
+                };
+                
+                this.websocket.onclose = () => {
+                    console.log('WebSocket disconnected');
+                    this.setStatus('Соединение потеряно', 'disconnected');
+                };
+                
+                this.websocket.onerror = (error) => {
+                    console.error('WebSocket error:', error);
+                    this.setStatus('Ошибка соединения', 'disconnected');
+                };
+            }
+
+            createPeerConnection() {
+                const configuration = {
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' }
+                    ]
+                };
+                
+                this.peerConnection = new RTCPeerConnection(configuration);
+                
+                // Добавляем локальный поток
+                if (this.localStream) {
+                    this.localStream.getTracks().forEach(track => {
+                        this.peerConnection.addTrack(track, this.localStream);
+                    });
+                }
+                
+                // Обрабатываем удаленный поток
+                this.peerConnection.ontrack = (event) => {
+                    console.log('Received remote stream');
+                    this.remoteStream = event.streams[0];
+                    this.remoteVideo.srcObject = this.remoteStream;
+                    this.waitingMessage.style.display = 'none';
+                    this.setStatus('Звонок активен', 'connected');
+                };
+                
+                // Обрабатываем ICE candidates
+                this.peerConnection.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        this.sendMessage({
+                            type: 'ice-candidate',
+                            data: event.candidate
+                        });
+                    }
+                };
+                
+                // Отслеживаем состояние соединения
+                this.peerConnection.onconnectionstatechange = () => {
+                    console.log('Connection state:', this.peerConnection.connectionState);
+                    
+                    switch (this.peerConnection.connectionState) {
+                        case 'connected':
+                            this.setStatus('Звонок активен', 'connected');
+                            this.applyBitrateLimit();
+                            break;
+                        case 'disconnected':
+                        case 'failed':
+                            this.setStatus('Соединение потеряно', 'disconnected');
+                            break;
+                    }
+                };
+            }
+
+            async applyBitrateLimit() {
+                if (!this.peerConnection) return;
+
+                try {
+                    const sender = this.peerConnection.getSenders().find(s => 
+                        s.track && s.track.kind === 'video'
+                    );
+                    
+                    if (sender) {
+                        const params = sender.getParameters();
+                        if (!params.encodings) params.encodings = [{}];
+                        
+                        params.encodings[0].maxBitrate = this.currentBitrate * 1000; // Convert to bps
+                        await sender.setParameters(params);
+                        console.log(`Applied bitrate limit: ${this.currentBitrate} kbps`);
+                    }
+                } catch (error) {
+                    console.error('Error applying bitrate limit:', error);
+                }
+            }
+
+            async changeVideoQuality() {
+                const newQuality = document.getElementById('videoQuality').value;
+                if (newQuality === this.currentQuality) return;
+
+                this.currentQuality = newQuality;
+                this.updateQualityInfo();
+
+                // Перезапускаем поток с новым качеством
+                await this.restartVideoStream();
+            }
+
+            async changeBitrate() {
+                const newBitrate = parseInt(document.getElementById('videoBitrate').value);
+                if (newBitrate === this.currentBitrate) return;
+
+                this.currentBitrate = newBitrate;
+                this.updateQualityInfo();
+
+                // Применяем новый битрейт
+                await this.applyBitrateLimit();
+            }
+
+            async restartVideoStream() {
+                if (!this.localStream) return;
+
+                try {
+                    // Останавливаем текущий видео трек
+                    const videoTrack = this.localStream.getVideoTracks()[0];
+                    if (videoTrack) {
+                        videoTrack.stop();
+                    }
+
+                    // Получаем новый поток с новыми настройками
+                    const constraints = this.getMediaConstraints();
+                    const newStream = await navigator.mediaDevices.getUserMedia(constraints);
+                    const newVideoTrack = newStream.getVideoTracks()[0];
+
+                    // Заменяем трек в локальном видео
+                    this.localStream.removeTrack(videoTrack);
+                    this.localStream.addTrack(newVideoTrack);
+                    this.localVideo.srcObject = this.localStream;
+
+                    // Заменяем трек в peer connection
+                    if (this.peerConnection) {
+                        const sender = this.peerConnection.getSenders().find(s => 
+                            s.track && s.track.kind === 'video'
+                        );
+                        
+                        if (sender) {
+                            await sender.replaceTrack(newVideoTrack);
+                            await this.applyBitrateLimit();
+                        }
+                    }
+
+                    console.log(`Video quality changed to ${this.currentQuality}`);
+                } catch (error) {
+                    console.error('Error changing video quality:', error);
+                    this.setStatus('Ошибка изменения качества', 'disconnected');
+                }
+            }
+
+            async handleWebSocketMessage(message) {
+                console.log('Received message:', message.type);
+                
+                switch (message.type) {
+                    case 'user-joined':
+                        // Создаем offer для нового пользователя
+                        await this.createOffer();
+                        break;
+                        
+                    case 'offer':
+                        await this.handleOffer(message.data);
+                        break;
+                        
+                    case 'answer':
+                        await this.handleAnswer(message.data);
+                        break;
+                        
+                    case 'ice-candidate':
+                        await this.handleIceCandidate(message.data);
+                        break;
+                        
+                    case 'user-left':
+                        this.handleUserLeft();
+                        break;
+                }
+            }
+
+            async createOffer() {
+                try {
+                    const offer = await this.peerConnection.createOffer();
+                    await this.peerConnection.setLocalDescription(offer);
+                    
+                    this.sendMessage({
+                        type: 'offer',
+                        data: offer
+                    });
+                } catch (error) {
+                    console.error('Error creating offer:', error);
+                }
+            }
+
+            async handleOffer(offer) {
+                try {
+                    await this.peerConnection.setRemoteDescription(offer);
+                    
+                    const answer = await this.peerConnection.createAnswer();
+                    await this.peerConnection.setLocalDescription(answer);
+                    
+                    this.sendMessage({
+                        type: 'answer',
+                        data: answer
+                    });
+                } catch (error) {
+                    console.error('Error handling offer:', error);
+                }
+            }
+
+            async handleAnswer(answer) {
+                try {
+                    await this.peerConnection.setRemoteDescription(answer);
+                } catch (error) {
+                    console.error('Error handling answer:', error);
+                }
+            }
+
+            async handleIceCandidate(candidate) {
+                try {
+                    await this.peerConnection.addIceCandidate(candidate);
+                } catch (error) {
+                    console.error('Error handling ICE candidate:', error);
+                }
+            }
+
+            handleUserLeft() {
+                this.remoteVideo.srcObject = null;
+                this.waitingMessage.style.display = 'block';
+                this.setStatus('Собеседник отключился', 'connecting');
+            }
+
+            sendMessage(message) {
+                if (this.websocket && this.websocket.readyState === WebSocket.OPEN) {
+                    this.websocket.send(JSON.stringify(message));
+                }
+            }
+
+            setStatus(text, type) {
+                this.statusEl.textContent = text;
+                this.statusEl.className = `status ${type}`;
+            }
+
+            toggleVideo() {
+                if (this.localStream) {
+                    const videoTrack = this.localStream.getVideoTracks()[0];
+                    if (videoTrack) {
+                        videoTrack.enabled = !videoTrack.enabled;
+                        this.isVideoEnabled = videoTrack.enabled;
+                        
+                        const btn = document.getElementById('videoBtn');
+                        btn.classList.toggle('off', !this.isVideoEnabled);
+                        btn.textContent = this.isVideoEnabled ? '📹' : '📹';
+                    }
+                }
+            }
+
+            toggleAudio() {
+                if (this.localStream) {
+                    const audioTrack = this.localStream.getAudioTracks()[0];
+                    if (audioTrack) {
+                        audioTrack.enabled = !audioTrack.enabled;
+                        this.isAudioEnabled = audioTrack.enabled;
+                        
+                        const btn = document.getElementById('audioBtn');
+                        btn.classList.toggle('off', !this.isAudioEnabled);
+                        btn.textContent = this.isAudioEnabled ? '🎤' : '🎤';
+                    }
+                }
+            }
+
+            async toggleScreen() {
+                if (!this.isScreenSharing) {
+                    await this.startScreenShare();
+                } else {
+                    await this.stopScreenShare();
+                }
+            }
+
+            async startScreenShare() {
+                try {
+                    // Сохраняем оригинальный видео поток
+                    if (this.localStream && !this.originalVideoStream) {
+                        this.originalVideoStream = this.localStream.clone();
+                    }
+
+                    // Получаем поток экрана
+                    const screenStream = await navigator.mediaDevices.getDisplayMedia({
+                        video: {
+                            cursor: 'always',
+                            displaySurface: 'monitor'
+                        },
+                        audio: true
+                    });
+
+                    const screenVideoTrack = screenStream.getVideoTracks()[0];
+                    
+                    // Обрабатываем завершение демонстрации экрана
+                    screenVideoTrack.onended = () => {
+                        this.stopScreenShare();
+                    };
+
+                    // Заменяем видео трек в локальном потоке
+                    if (this.localStream) {
+                        const oldVideoTrack = this.localStream.getVideoTracks()[0];
+                        if (oldVideoTrack) {
+                            this.localStream.removeTrack(oldVideoTrack);
+                            oldVideoTrack.stop();
+                        }
+                        
+                        this.localStream.addTrack(screenVideoTrack);
+                        
+                        // Добавляем аудио трек экрана если есть
+                        const screenAudioTrack = screenStream.getAudioTracks()[0];
+                        if (screenAudioTrack) {
+                            this.localStream.addTrack(screenAudioTrack);
+                        }
+                    }
+
+                    // Обновляем локальное видео
+                    this.localVideo.srcObject = this.localStream;
+
+                    // Заменяем трек в peer connection
+                    if (this.peerConnection) {
+                        const sender = this.peerConnection.getSenders().find(s => 
+                            s.track && s.track.kind === 'video'
+                        );
+                        
+                        if (sender) {
+                            await sender.replaceTrack(screenVideoTrack);
+                        }
+
+                        // Добавляем аудио трек экрана
+                        const screenAudioTrack = screenStream.getAudioTracks()[0];
+                        if (screenAudioTrack) {
+                            this.peerConnection.addTrack(screenAudioTrack, this.localStream);
+                        }
+                    }
+
+                    this.isScreenSharing = true;
+                    this.updateScreenButton();
+                    this.setStatus('Демонстрация экрана активна', 'connected');
+
+                } catch (error) {
+                    console.error('Error starting screen share:', error);
+                    this.setStatus('Ошибка демонстрации экрана', 'disconnected');
+                }
+            }
+
+            async stopScreenShare() {
+                try {
+                    if (!this.originalVideoStream) {
+                        // Если нет сохраненного потока, получаем новый
+                        const constraints = this.getMediaConstraints();
+                        this.originalVideoStream = await navigator.mediaDevices.getUserMedia(constraints);
+                    }
+
+                    // Останавливаем текущий видео трек (экран)
+                    if (this.localStream) {
+                        const videoTrack = this.localStream.getVideoTracks()[0];
+                        if (videoTrack) {
+                            videoTrack.stop();
+                            this.localStream.removeTrack(videoTrack);
+                        }
+
+                        // Останавливаем аудио трек экрана если есть
+                        const audioTracks = this.localStream.getAudioTracks();
+                        audioTracks.forEach(track => {
+                            if (track.label.includes('monitor') || track.label.includes('screen')) {
+                                track.stop();
+                                this.localStream.removeTrack(track);
+                            }
+                        });
+                    }
+
+                    // Возвращаем оригинальный видео трек
+                    const originalVideoTrack = this.originalVideoStream.getVideoTracks()[0];
+                    if (originalVideoTrack && this.localStream) {
+                        this.localStream.addTrack(originalVideoTrack);
+                    }
+
+                    // Обновляем локальное видео
+                    this.localVideo.srcObject = this.localStream;
+
+                    // Заменяем трек в peer connection
+                    if (this.peerConnection && originalVideoTrack) {
+                        const sender = this.peerConnection.getSenders().find(s => 
+                            s.track && s.track.kind === 'video'
+                        );
+                        
+                        if (sender) {
+                            await sender.replaceTrack(originalVideoTrack);
+                        }
+                    }
+
+                    this.isScreenSharing = false;
+                    this.updateScreenButton();
+                    this.setStatus('Демонстрация экрана завершена', 'connected');
+
+                } catch (error) {
+                    console.error('Error stopping screen share:', error);
+                    this.setStatus('Ошибка завершения демонстрации экрана', 'disconnected');
+                }
+            }
+
+            updateScreenButton() {
+                const btn = document.getElementById('screenBtn');
+                btn.classList.toggle('sharing', this.isScreenSharing);
+                btn.title = this.isScreenSharing ? 'Остановить демонстрацию экрана' : 'Демонстрация экрана';
+            }
+
+            hangUp() {
+                if (confirm('Завершить звонок?')) {
+                    window.location.href = '/';
+                }
+            }
+
+            cleanup() {
+                if (this.localStream) {
+                    this.localStream.getTracks().forEach(track => track.stop());
+                }
+                
+                if (this.originalVideoStream) {
+                    this.originalVideoStream.getTracks().forEach(track => track.stop());
+                }
+                
+                if (this.peerConnection) {
+                    this.peerConnection.close();
+                }
+                
+                if (this.websocket) {
+                    this.websocket.close();
+                }
+            }
+        }
+
+        // Глобальные функции для кнопок
+        let videoCall;
+
+        function toggleVideo() {
+            videoCall.toggleVideo();
+        }
+
+        function toggleAudio() {
+            videoCall.toggleAudio();
+        }
+
+        function hangUp() {
+            videoCall.hangUp();
+        }
+
+        function copyLink(type = 'local') {
+            let link;
+            
+            if (type === 'public' && videoCall.publicUrl) {
+                link = videoCall.publicUrl;
+            } else {
+                link = window.location.href;
+            }
+            
+            navigator.clipboard.writeText(link).then(() => {
+                const btn = event.target;
+                const originalText = btn.textContent;
+                btn.textContent = '✅';
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                }, 2000);
+            });
+        }
+
+        function changeVideoQuality() {
+            if (videoCall) {
+                videoCall.changeVideoQuality();
+            }
+        }
+
+        function changeBitrate() {
+            if (videoCall) {
+                videoCall.changeBitrate();
+            }
+        }
+
+        function toggleScreen() {
+            if (videoCall) {
+                videoCall.toggleScreen();
+            }
+        }
+
+        // Инициализация при загрузке страницы
+        window.addEventListener('load', () => {
+            videoCall = new VideoCall();
+        });
+
+        // Очистка при закрытии страницы
+        window.addEventListener('beforeunload', () => {
+            if (videoCall) {
+                videoCall.cleanup();
+            }
+        });
+    </script>
+</body>
+</html>
