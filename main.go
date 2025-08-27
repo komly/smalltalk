@@ -20,6 +20,13 @@ import (
 //go:embed static/*
 var staticFiles embed.FS
 
+// Переменные для сборки (устанавливаются через ldflags)
+var (
+	Version   = "dev"
+	BuildTime = "unknown"
+	GitCommit = "unknown"
+)
+
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
 		return true // Разрешаем подключения с любых доменов
@@ -217,6 +224,17 @@ func (s *Server) getTunnelInfo(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(info)
 }
 
+func (s *Server) getVersion(w http.ResponseWriter, r *http.Request) {
+	version := map[string]string{
+		"version":    Version,
+		"build_time": BuildTime,
+		"git_commit": GitCommit,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(version)
+}
+
 func (s *Server) serveRoom(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	roomID := vars["roomId"]
@@ -360,6 +378,7 @@ func main() {
 	// API endpoints
 	r.HandleFunc("/api/create-room", server.createRoom).Methods("POST")
 	r.HandleFunc("/api/tunnel-info", server.getTunnelInfo).Methods("GET")
+	r.HandleFunc("/api/version", server.getVersion).Methods("GET")
 	r.HandleFunc("/ws/{roomId}", server.handleWebSocket)
 
 	// Static pages
@@ -389,6 +408,7 @@ func main() {
 		go server.startNgrokTunnel(port)
 	}
 
+	log.Printf("SmallTalk %s (build: %s, commit: %s)", Version, BuildTime, GitCommit)
 	log.Printf("Server starting on port %s", port)
 	log.Printf("Open http://localhost:%s in your browser", port)
 

@@ -1,0 +1,111 @@
+name: Release Binaries
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+
+      - name: Build all static binaries using Makefile
+        run: make static-build-all
+
+      - name: Create Homebrew Formula
+        id: brew
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/v}"
+          SHA256=$(shasum -a 256 bin/smalltalk-darwin-arm64 | awk '{print $1}')
+          cat > smalltalk.rb <<EOF
+          class Smalltalk < Formula
+            desc "Minimalist single-binary video calling app with WebRTC"
+            homepage "https://github.com/komly/smalltalk"
+            url "https://github.com/komly/smalltalk/releases/download/v\${VERSION}/smalltalk-darwin-arm64"
+            version "\${VERSION}"
+            sha256 "\${SHA256}"
+
+            def install
+              bin.install "smalltalk-darwin-arm64" => "smalltalk"
+            end
+
+            test do
+              system "\#{bin}/smalltalk", "--version"
+            end
+          end
+          EOF
+
+      - name: Push Homebrew Formula to Tap Repo
+        env:
+          TAP_REPO: komly/homebrew-smalltalk
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "github-actions[bot]"
+          git clone https://$GH_TOKEN@github.com/$TAP_REPO.git taprepo
+          cd taprepo
+          cp ../smalltalk.rb ./smalltalk.rb
+          git add smalltalk.rb
+          git commit -m "Update smalltalk.rb for $VERSION [ci skip]" || echo "No changes to commit"
+          git push origin HEAD:main
+
+      - name: Upload binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: smalltalk-binaries
+          path: bin/*
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: bin/*
+          generate_release_notes: true
+          body: |
+            ## SmallTalk ${{ github.ref_name }}
+            
+            Minimalist single-binary video calling app with WebRTC support.
+            
+            ### Features
+            - 🎥 HD Video calling with WebRTC
+            - 🖥️ Screen sharing support
+            - ⚙️ Quality settings (720p/480p/360p/240p)
+            - 📊 Bitrate control (1Mbps/500Kbps/250Kbps/100Kbps)
+            - 🌍 Public tunnels via ngrok
+            - 📱 Mobile-friendly interface
+            - 🚀 Single binary deployment
+            
+            ### Downloads
+            
+            Choose the binary for your platform:
+            
+            - **Linux (x64)**: `smalltalk-linux-amd64`
+            - **macOS (Intel)**: `smalltalk-darwin-amd64` 
+            - **macOS (Apple Silicon)**: `smalltalk-darwin-arm64`
+            - **Windows (x64)**: `smalltalk-windows-amd64.exe`
+            
+            ### Quick Start
+            
+            1. Download the binary for your platform
+            2. Make it executable: `chmod +x smalltalk-*`
+            3. Run: `./smalltalk-*`
+            4. Open http://localhost:8080
+            
+            ### Homebrew (macOS)
+            
+            ```bash
+            brew tap komly/smalltalk
+            brew install smalltalk
+            smalltalk
+            ```
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

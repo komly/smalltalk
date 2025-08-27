@@ -1,5 +1,10 @@
 # SmallTalk - Простая видеосвязь
 
+[![Release](https://img.shields.io/github/v/release/komly/smalltalk)](https://github.com/komly/smalltalk/releases)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/komly/smalltalk/build.yml?branch=main)](https://github.com/komly/smalltalk/actions)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/komly/smalltalk)](https://golang.org/)
+[![License](https://img.shields.io/github/license/komly/smalltalk)](LICENSE)
+
 SmallTalk - это минималистичное приложение для видеосвязи, упакованное в один исполняемый файл. Позволяет быстро создавать видеозвонки без регистрации и сложных настроек.
 
 ## Особенности
@@ -34,6 +39,14 @@ smalltalk-windows-amd64.exe
 ```
 
 4. Откройте в браузере: http://localhost:8080
+
+### Установка через Homebrew (macOS)
+
+```bash
+brew tap komly/smalltalk
+brew install smalltalk
+smalltalk
+```
 
 ### Настройка публичного доступа (опционально)
 
